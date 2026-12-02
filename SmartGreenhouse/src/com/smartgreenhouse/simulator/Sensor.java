@@ -2,24 +2,14 @@ package com.smartgreenhouse.simulator;
 
 import com.smartgreenhouse.model.SensorReading;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.PrintWriter;
+import java.io.*;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 
 /**
  * Virtual IoT sensor node running on its own thread.
@@ -63,21 +53,46 @@ public class Sensor implements Runnable {
         this.coordinateY = y;
     }
 
+    /**
+     * Called whenever the user moves the sensor to another coordinate
+     * @param x X Coordinate
+     * @param y Y Coordinate
+     */
     public void updateCoordinates(double x, double y) {
         this.coordinateX = x;
         this.coordinateY = y;
+    }
+
+    public double getCoordinateX() {
+        return this.coordinateX;
+    }
+
+    public double getCoordinateY() {
+        return this.coordinateY;
     }
 
     public void updateHumidity(double humidity) {
         this.humidityPerc = humidity;
     }
 
+    public double getHumidityPerc() {
+        return this.humidityPerc;
+    }
+
     public void setSimulatedOutage(boolean outage) {
         this.simulatedOutage = outage;
     }
 
+    public boolean getSimulatedOutage() {
+        return this.simulatedOutage;
+    }
+
     public String getId() {
         return id;
+    }
+
+    public double getTemp() {
+        return this.temp;
     }
 
     @Override
@@ -85,13 +100,13 @@ public class Sensor implements Runnable {
         running = true;
         sensorThread = Thread.currentThread();
 
-        while (running && !Thread.currentThread().isInterrupted()) {
+        while (running && !sensorThread.isInterrupted()) {
             if (simulatedOutage) {
                 bufferLocally(snapshot());
                 sleepQuietly(READING_INTERVAL_MS);
                 continue;
             }
-
+            // Try to establish a connection with the server
             try (Socket sensorSocket = new Socket(SERVER_HOST, SERVER_PORT);
                  PrintWriter out = new PrintWriter(
                          new OutputStreamWriter(sensorSocket.getOutputStream(), StandardCharsets.UTF_8), true);
@@ -134,7 +149,7 @@ public class Sensor implements Runnable {
                 return false;
             }
             String response = in.readLine();
-            return response != null && response.startsWith("ACK|" + id);
+            return (response != null && response.startsWith("ACK|" + id));
         } catch (IOException e) {
             return false;
         }
@@ -161,8 +176,8 @@ public class Sensor implements Runnable {
     }
 
     /**
-     * Replays stored readings from the local buffer file once connection is restored.
-     * Deletes the buffer file only after every line has been acknowledged by the server.
+     * Replays stored readings from the local buffer file once the connection is restored.
+     * Deletes the buffer file only after the server has acknowledged every line.
      */
     private void flushBufferedReadings(PrintWriter out, BufferedReader in) {
         if (!Files.exists(outageBufferFile)) {
@@ -238,6 +253,10 @@ public class Sensor implements Runnable {
         }
     }
 
+    /**
+     * Should be called when the user sets a new temperature value.
+     * @param targetTemp the expected resulting temperature
+     */
     public void startInertiaEngine(double targetTemp) {
         stopInertiaEngine();
         this.targetTemp = targetTemp;
