@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/-Multithreaded-Java-IoT-Smart-Greenhouse-Simulator-Management-Panel.iml" filepath="$PROJECT_DIR$/-Multithreaded-Java-IoT-Smart-Greenhouse-Simulator-Management-Panel.iml" />
+      <module fileurl="file://$PROJECT_DIR$/SmartGreenhouse/SmartGreenhouse.iml" filepath="$PROJECT_DIR$/SmartGreenhouse/SmartGreenhouse.iml" />
+    </modules>
+  </component>
+</project>
