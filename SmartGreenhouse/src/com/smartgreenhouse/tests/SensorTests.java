@@ -24,7 +24,7 @@ public class SensorTests {
     @Test
     public void updatableHumidity() {
         sensor.updateHumidity(23.3);
-        assertEquals(23.3, sensor.getHumidityPerc(), 0);
+        assertEquals(23.3, sensor.getHumidity(), 0);
     }
 
     @Test

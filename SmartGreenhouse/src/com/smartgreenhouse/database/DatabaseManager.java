@@ -116,7 +116,7 @@ public class DatabaseManager {
                 pstmt.setDouble(5, reading.coordinateY());
                 pstmt.setDouble(6, reading.ambientTemp());
                 pstmt.setDouble(7, reading.humidityPerc());
-                pstmt.setInt(8, reading.batteryPerc());
+                pstmt.setDouble(8, reading.batteryPerc());
                 pstmt.executeUpdate();
 
                 if (reading.isCritical()) {
@@ -131,7 +131,7 @@ public class DatabaseManager {
     private void insertAlertInternal(Connection conn, SensorReading reading) throws SQLException {
         String alertSql = "INSERT INTO alerts (sensor_id, timestamp, alert_message) VALUES (?, ?, ?);";
         String msg = String.format(
-                "CRITICAL threshold exceeded -> Temp: %.2f C, Battery: %d%%",
+                "CRITICAL threshold exceeded -> Temp: %.2f C, Battery: %.2f%%",
                 reading.ambientTemp(),
                 reading.batteryPerc()
         );
@@ -176,7 +176,7 @@ public class DatabaseManager {
                                 rs.getDouble("coord_y"),
                                 rs.getDouble("ambient_temp"),
                                 rs.getDouble("humidity_perc"),
-                                rs.getInt("battery_perc")
+                                rs.getDouble("battery_perc")
                         ));
                     }
                 }

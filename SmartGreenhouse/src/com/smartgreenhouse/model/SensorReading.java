@@ -18,7 +18,7 @@ public record SensorReading(
         double coordinateY,
         double ambientTemp,
         double humidityPerc,
-        int batteryPerc
+        double batteryPerc
 ) implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -38,7 +38,7 @@ public record SensorReading(
             timestamp = LocalDateTime.now();
         }
         if (status == null || status.isBlank()) {
-            status = "OK";
+            status = "N/A";
         }
         if (batteryPerc < 0 || batteryPerc > 100) {
             throw new IllegalArgumentException("Battery percentage must be between 0 and 100.");
@@ -52,7 +52,7 @@ public record SensorReading(
     public String toWireFormat() {
         return String.format(
                 Locale.US,
-                "%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%d",
+                "%s|%s|%s|%s|%.2f|%.2f|%.2f|%.2f|%.2f",
                 PREFIX,
                 sensorId,
                 timestamp.format(TS_FORMATTER),
@@ -69,16 +69,14 @@ public record SensorReading(
      * Parses a raw pipe-delimited line from TCP socket or local buffer file into a SensorReading.
      */
     public static SensorReading fromWireFormat(String rawMessage) {
-        if (rawMessage == null || rawMessage.isBlank()) {
-            throw new IllegalArgumentException("Raw message cannot be null or empty.");
-        }
 
         String[] parts = rawMessage.trim().split(DELIMITER);
-        if (parts.length != EXPECTED_PARTS || !PREFIX.equals(parts[0])) {
+        if (parts.length != EXPECTED_PARTS) {
             throw new IllegalArgumentException("Invalid wire packet format: " + rawMessage);
         }
 
         try {
+            // parts[0] is the header element "DATA"
             String id = parts[1];
             LocalDateTime ts = LocalDateTime.parse(parts[2], TS_FORMATTER);
             String st = parts[3];
@@ -86,7 +84,7 @@ public record SensorReading(
             double y = Double.parseDouble(parts[5]);
             double temp = Double.parseDouble(parts[6]);
             double hum = Double.parseDouble(parts[7]);
-            int bat = Integer.parseInt(parts[8]);
+            double bat = Double.parseDouble(parts[8]);
 
             return new SensorReading(id, ts, st, x, y, temp, hum, bat);
         } catch (Exception e) {
@@ -100,7 +98,7 @@ public record SensorReading(
     public String toLogLine() {
         return String.format(
                 Locale.US,
-                "%s | %s | %s | %.2f | %.2f | %.2f | %.2f | %d",
+                "%s | %s | %s | %.2f | %.2f | %.2f | %.2f | %.2f",
                 timestamp.format(TS_FORMATTER),
                 status,
                 sensorId,
@@ -116,6 +114,6 @@ public record SensorReading(
      * Checks if temperature or battery exceeds critical greenhouse thresholds.
      */
     public boolean isCritical() {
-        return ambientTemp > 35.0 || ambientTemp < 5.0 || batteryPerc < 15;
+        return ambientTemp > 35.0 || ambientTemp < 5.0 || batteryPerc < 15.0;
     }
 }

@@ -20,12 +20,15 @@ public class Sensor implements Runnable {
     private static final String SERVER_HOST = "localhost";
     private static final int SERVER_PORT = 8080;
     private static final long INERTIA_INTERVAL_MS = 1000;
+    private static final long BATTERY_INTERVAL_MS = 1000;
     private static final long READING_INTERVAL_MS = 1000;
+    /** Share of the remaining charge lost per battery step; 1%/s drains a full charge in about 8 minutes. */
+    private static final double BATTERY_DRAIN_RATE = 0.01;
     private static final AtomicInteger ID_SEQUENCE = new AtomicInteger();
 
-    private static final ScheduledExecutorService INERTIA_SCHEDULER =
+    private static final ScheduledExecutorService SIMULATION_SCHEDULER =
             Executors.newScheduledThreadPool(4, r -> {
-                Thread t = new Thread(r, "temp-inertia");
+                Thread t = new Thread(r, "sensor-simulation");
                 t.setDaemon(true);
                 return t;
             });
@@ -35,7 +38,7 @@ public class Sensor implements Runnable {
 
     protected volatile double temp;
     private volatile double targetTemp;
-    private volatile int batteryPerc;
+    private volatile double batteryPerc;
     private volatile double humidityPerc;
     private volatile double coordinateX;
     private volatile double coordinateY;
@@ -43,11 +46,11 @@ public class Sensor implements Runnable {
     private volatile boolean simulatedOutage = false;
     private volatile Thread sensorThread;
     private ScheduledFuture<?> inertiaTask;
+    private ScheduledFuture<?> batteryTask;
 
     public Sensor(double x, double y, double initTemp) {
         this.batteryPerc = 100;
         this.temp = initTemp;
-        this.targetTemp = initTemp;
         this.humidityPerc = 50.0;
         this.coordinateX = x;
         this.coordinateY = y;
@@ -75,7 +78,7 @@ public class Sensor implements Runnable {
         this.humidityPerc = humidity;
     }
 
-    public double getHumidityPerc() {
+    public double getHumidity() {
         return this.humidityPerc;
     }
 
@@ -95,15 +98,20 @@ public class Sensor implements Runnable {
         return this.temp;
     }
 
+    public int getBatteryPerc() {
+        return (int) this.batteryPerc;
+    }
+
     @Override
     public void run() {
         running = true;
         sensorThread = Thread.currentThread();
+        startBatteryEngine();
 
         while (running && !sensorThread.isInterrupted()) {
             if (simulatedOutage) {
                 bufferLocally(snapshot());
-                sleepQuietly(READING_INTERVAL_MS);
+                sleep(READING_INTERVAL_MS);
                 continue;
             }
             // Try to establish a connection with the server
@@ -125,17 +133,18 @@ public class Sensor implements Runnable {
                         bufferLocally(current);
                         break;
                     }
-                    sleepQuietly(READING_INTERVAL_MS);
+                    sleep(READING_INTERVAL_MS);
                 }
 
             } catch (IOException e) {
                 System.err.println("[" + id + "] Connection failed, buffering locally: " + e.getMessage());
                 bufferLocally(snapshot());
-                sleepQuietly(READING_INTERVAL_MS);
+                sleep(READING_INTERVAL_MS);
             }
         }
 
         stopInertiaEngine();
+        stopBatteryEngine();
         sensorThread = null;
     }
 
@@ -223,7 +232,7 @@ public class Sensor implements Runnable {
     }
 
     private SensorReading snapshot() {
-        String status = (temp > 35.0 || temp < 5.0 || batteryPerc < 15) ? "CRITICAL" : "OK";
+        String status = (temp > 35.0 || temp < 5.0 || batteryPerc < 15.0) ? "CRITICAL" : "OK";
         return new SensorReading(
                 id,
                 LocalDateTime.now(),
@@ -236,7 +245,7 @@ public class Sensor implements Runnable {
         );
     }
 
-    private void sleepQuietly(long millis) {
+    private void sleep(long millis) {
         try {
             Thread.sleep(millis);
         } catch (InterruptedException e) {
@@ -247,6 +256,7 @@ public class Sensor implements Runnable {
     public void stop() {
         running = false;
         stopInertiaEngine();
+        stopBatteryEngine();
         Thread t = sensorThread;
         if (t != null) {
             t.interrupt();
@@ -260,7 +270,7 @@ public class Sensor implements Runnable {
     public void startInertiaEngine(double targetTemp) {
         stopInertiaEngine();
         this.targetTemp = targetTemp;
-        inertiaTask = INERTIA_SCHEDULER.scheduleAtFixedRate(
+        inertiaTask = SIMULATION_SCHEDULER.scheduleAtFixedRate(
                 this::inertiaStep, 0, INERTIA_INTERVAL_MS, TimeUnit.MILLISECONDS);
     }
 
@@ -276,6 +286,55 @@ public class Sensor implements Runnable {
         if (inertiaTask != null) {
             inertiaTask.cancel(false);
             inertiaTask = null;
+        }
+    }
+
+    /**
+     * Starts the battery drain task. Called automatically when the sensor thread starts.
+     * The first step is delayed by one interval so readings start at a full 100%.
+     */
+    private void startBatteryEngine() {
+        stopBatteryEngine();
+        batteryTask = SIMULATION_SCHEDULER.scheduleAtFixedRate(
+                this::updateBattery, BATTERY_INTERVAL_MS, BATTERY_INTERVAL_MS, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Drains the battery towards 0 using the same inertia formula as the temperature
+     * engine, tuned so the charge lasts several minutes. Once the charge reaches 0
+     * the sensor thread is interrupted so it stops transmitting.
+     */
+    private void updateBattery() {
+        if (!running) {
+            stopBatteryEngine();
+            return;
+        }
+
+        batteryPerc = batteryPerc + BATTERY_DRAIN_RATE * (0 - batteryPerc);
+
+        // The exponential decay approaches zero without reaching it, so cut off
+        // the last percent and treat the battery as empty.
+        if (batteryPerc < 1.0) {
+            batteryPerc = 0;
+            onBatteryDepleted();
+        }
+    }
+
+    private void onBatteryDepleted() {
+        System.out.println("[" + id + "] Battery depleted, interrupting sensor thread.");
+        running = false;
+        stopBatteryEngine();
+        stopInertiaEngine();
+        Thread t = sensorThread;
+        if (t != null) {
+            t.interrupt();
+        }
+    }
+
+    public void stopBatteryEngine() {
+        if (batteryTask != null) {
+            batteryTask.cancel(false);
+            batteryTask = null;
         }
     }
 }
