@@ -98,9 +98,11 @@ public class Sensor implements Runnable {
         return this.temp;
     }
 
-    public int getBatteryPerc() {
-        return (int) this.batteryPerc;
+    public double getBatteryPerc() {
+        return this.batteryPerc;
     }
+
+
 
     @Override
     public void run() {
