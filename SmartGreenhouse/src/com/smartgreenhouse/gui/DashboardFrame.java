@@ -7,21 +7,24 @@ import java.time.format.DateTimeFormatter;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import com.smartgreenhouse.simulator.Sensor;
+import java.util.List;
 
 public class DashboardFrame extends JFrame implements SensorDataListener {
 
     private DefaultTableModel tableModel;
     private JTable sensorTable;
     private JLabel statusLabel;
+    private SensorMapPanel sensorMapPanel;
     private static final DateTimeFormatter DISPLAY_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
-    public DashboardFrame() {
+    public DashboardFrame(List<Sensor> sensors) { 
 
         setTitle("Smart Greenhouse Dashboard");
         setSize(1100, 650);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-
+        sensorMapPanel = new SensorMapPanel(sensors);
         createUI();
     }
 
@@ -79,8 +82,12 @@ public class DashboardFrame extends JFrame implements SensorDataListener {
         mainPanel.add(title, BorderLayout.NORTH);
         mainPanel.add(scrollPane, BorderLayout.CENTER);
         mainPanel.add(statusLabel, BorderLayout.SOUTH);
+        JTabbedPane tabs = new JTabbedPane();
 
-        add(mainPanel);
+        tabs.addTab("Sensor Overview", mainPanel);
+        tabs.addTab("Interactive Map", sensorMapPanel);
+
+        add(tabs);
 
         sensorTable.getColumnModel().getColumn(7).setPreferredWidth(170);
     }
@@ -144,6 +151,7 @@ public class DashboardFrame extends JFrame implements SensorDataListener {
                 tableModel.addRow(data);
             }
 
+            sensorMapPanel.updateReading(reading);
             updateSensorCount();
         });
     }
@@ -167,6 +175,7 @@ public class DashboardFrame extends JFrame implements SensorDataListener {
                 }
             }
 
+            sensorMapPanel.markOffline(sensorId);
             updateSensorCount();
         });
     }
@@ -183,9 +192,6 @@ public class DashboardFrame extends JFrame implements SensorDataListener {
             }
         }
 
-        statusLabel.setText(
-                "Active Sensors: " + active +
-                " | Total Registered Sensors: " + total
-        );
+        statusLabel.setText( "Active Sensors: " + active +" | Total Registered Sensors: " + total);
     }
 }
