@@ -51,19 +51,26 @@ public class Sensor implements Runnable {
     public Sensor(double x, double y, double initTemp) {
         this.batteryPerc = 100;
         this.temp = initTemp;
-        this.humidityPerc = 50.0;
+        this.humidityPerc = HeatHumidityMap.humidityAt(x, y);
         this.coordinateX = x;
         this.coordinateY = y;
     }
 
     /**
-     * Called whenever the user moves the sensor to another coordinate
+     * Called whenever the user moves the sensor to another coordinate.
+     * The temperature and humidity readings are re-sampled from the greenhouse
+     * heat/humidity map at the new position, so moving a sensor always changes
+     * both readings.
      * @param x X Coordinate
      * @param y Y Coordinate
      */
     public void updateCoordinates(double x, double y) {
         this.coordinateX = x;
         this.coordinateY = y;
+        double mappedTemp = HeatHumidityMap.temperatureAt(x, y);
+        this.temp = mappedTemp;
+        this.targetTemp = mappedTemp;
+        this.humidityPerc = HeatHumidityMap.humidityAt(x, y);
     }
 
     public double getCoordinateX() {

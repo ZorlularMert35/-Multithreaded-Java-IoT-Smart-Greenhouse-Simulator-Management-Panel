@@ -1,5 +1,6 @@
 package com.smartgreenhouse.tests;
 
+import com.smartgreenhouse.simulator.HeatHumidityMap;
 import com.smartgreenhouse.simulator.Sensor;
 import org.junit.*;
 
@@ -97,6 +98,26 @@ public class SensorTests {
     public void updatableHumidity() {
         sensor.updateHumidity(23.3);
         assertEquals(23.3, sensor.getHumidity(), 0);
+    }
+
+    @Test
+    public void movingSensorResamplesTemperatureAndHumidityFromMaps() {
+        double oldTemp = sensor.getTemp();
+        double oldHumidity = sensor.getHumidity();
+
+        sensor.updateCoordinates(100, 100);
+        assertEquals(HeatHumidityMap.temperatureAt(100, 100), sensor.getTemp(), 1e-9);
+        assertEquals(HeatHumidityMap.humidityAt(100, 100), sensor.getHumidity(), 1e-9);
+        assertTrue("temperature did not change after moving", Math.abs(sensor.getTemp() - oldTemp) > 1e-9);
+        assertTrue("humidity did not change after moving", Math.abs(sensor.getHumidity() - oldHumidity) > 1e-9);
+
+        double tempAtFirst = sensor.getTemp();
+        double humidityAtFirst = sensor.getHumidity();
+        sensor.updateCoordinates(400, 150);
+        assertEquals(HeatHumidityMap.temperatureAt(400, 150), sensor.getTemp(), 1e-9);
+        assertEquals(HeatHumidityMap.humidityAt(400, 150), sensor.getHumidity(), 1e-9);
+        assertTrue("temperature did not change on second move", Math.abs(sensor.getTemp() - tempAtFirst) > 1e-9);
+        assertTrue("humidity did not change on second move", Math.abs(sensor.getHumidity() - humidityAtFirst) > 1e-9);
     }
 
     @Test

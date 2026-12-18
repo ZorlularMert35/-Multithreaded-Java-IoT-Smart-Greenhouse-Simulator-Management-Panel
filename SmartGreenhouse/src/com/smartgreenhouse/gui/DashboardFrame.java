@@ -1,6 +1,7 @@
 
 package com.smartgreenhouse.gui;
 
+import com.smartgreenhouse.database.DatabaseManager;
 import com.smartgreenhouse.model.SensorReading;
 import com.smartgreenhouse.network.SensorDataListener;
 import java.time.format.DateTimeFormatter;
@@ -16,19 +17,25 @@ public class DashboardFrame extends JFrame implements SensorDataListener {
     private JTable sensorTable;
     private JLabel statusLabel;
     private SensorMapPanel sensorMapPanel;
+    private HistoryPanel historyPanel;
+    private final DatabaseManager databaseManager;
     private static final DateTimeFormatter DISPLAY_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
-    public DashboardFrame(List<Sensor> sensors) { 
+    public DashboardFrame(List<Sensor> sensors) {
+        this(sensors, new DatabaseManager());
+    }
 
+    public DashboardFrame(List<Sensor> sensors, DatabaseManager databaseManager) {
+        this.databaseManager = databaseManager != null ? databaseManager : new DatabaseManager();
         setTitle("Smart Greenhouse Dashboard");
         setSize(1100, 650);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         sensorMapPanel = new SensorMapPanel(sensors);
-        createUI();
+        createUI(sensors);
     }
 
-    private void createUI() {
+    private void createUI(List<Sensor> sensors) {
 
         JPanel mainPanel = new JPanel(new BorderLayout(15, 15));
         mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -86,6 +93,13 @@ public class DashboardFrame extends JFrame implements SensorDataListener {
 
         tabs.addTab("Sensor Overview", mainPanel);
         tabs.addTab("Interactive Map", sensorMapPanel);
+        historyPanel = new HistoryPanel(databaseManager, sensors);
+        tabs.addTab("Historical Readings", historyPanel);
+        tabs.addChangeListener(e -> {
+            if (tabs.getSelectedComponent() == historyPanel) {
+                historyPanel.refresh();
+            }
+        });
 
         add(tabs);
 

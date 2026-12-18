@@ -1,8 +1,10 @@
 
 package com.smartgreenhouse;
 
+import com.smartgreenhouse.database.DatabaseManager;
 import com.smartgreenhouse.gui.DashboardFrame;
 import com.smartgreenhouse.network.TCPServer;
+import com.smartgreenhouse.simulator.HeatHumidityMap;
 import com.smartgreenhouse.simulator.Sensor;
 import javax.swing.SwingUtilities;
 import java.util.Arrays;
@@ -14,15 +16,16 @@ public class Application {
 
         SwingUtilities.invokeLater(() -> {
             List<Sensor> sensors = Arrays.asList(
-                new Sensor(100, 100, 24.0),
-                new Sensor(250, 180, 26.0),
-                new Sensor(400, 150, 22.0)
+                new Sensor(100, 100, HeatHumidityMap.temperatureAt(100, 100)),
+                new Sensor(250, 180, HeatHumidityMap.temperatureAt(250, 180)),
+                new Sensor(400, 150, HeatHumidityMap.temperatureAt(400, 150))
             );
 
-            DashboardFrame dashboard = new DashboardFrame(sensors);
+            DatabaseManager databaseManager = new DatabaseManager();
+            DashboardFrame dashboard = new DashboardFrame(sensors, databaseManager);
 
             dashboard.setVisible(true);
-            TCPServer server = new TCPServer(8080, null,dashboard);
+            TCPServer server = new TCPServer(8080, databaseManager, dashboard);
 
             Thread serverThread = new Thread(server::start);
             serverThread.setDaemon(true);
