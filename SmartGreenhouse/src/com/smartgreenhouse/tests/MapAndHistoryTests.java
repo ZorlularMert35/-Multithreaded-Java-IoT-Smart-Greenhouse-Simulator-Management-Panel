@@ -5,8 +5,11 @@ import com.smartgreenhouse.gui.SensorMapPanel;
 import com.smartgreenhouse.model.SensorReading;
 import com.smartgreenhouse.simulator.HeatHumidityMap;
 import com.smartgreenhouse.simulator.Sensor;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -18,6 +21,16 @@ import java.util.stream.Stream;
 import static org.junit.Assert.*;
 
 public class MapAndHistoryTests {
+
+    @Before
+    public void resetTemperatureOffsetBefore() {
+        HeatHumidityMap.setTemperatureOffset(0.0);
+    }
+
+    @After
+    public void resetTemperatureOffsetAfter() {
+        HeatHumidityMap.setTemperatureOffset(0.0);
+    }
 
     @Test
     public void heatAndHumidityMapsVaryAcrossGreenhouseAndStayInRange() {
@@ -52,6 +65,57 @@ public class MapAndHistoryTests {
         assertEquals(120, first.getCoordinateY(), 0);
         assertEquals(HeatHumidityMap.temperatureAt(400, 120), first.getTemp(), 1e-9);
         assertEquals(HeatHumidityMap.humidityAt(400, 120), first.getHumidity(), 1e-9);
+    }
+
+    @Test
+    public void greenhouseHeatingRaisesHeatMapTemperature() {
+        double baseline = HeatHumidityMap.temperatureAt(100, 100);
+        HeatHumidityMap.setTemperatureOffset(5.0);
+
+        assertEquals(5.0, HeatHumidityMap.getTemperatureOffset(), 1e-9);
+        assertEquals(5.0, HeatHumidityMap.temperatureAt(100, 100) - baseline, 1e-9);
+        assertTrue(HeatHumidityMap.temperatureAt(100, 100) > baseline);
+    }
+
+    @Test
+    public void mapPanelHeatingStartsInertiaEngineForAllActiveSensors() throws Exception {
+        Sensor first = new Sensor(100, 100, HeatHumidityMap.temperatureAt(100, 100));
+        Sensor second = new Sensor(250, 180, HeatHumidityMap.temperatureAt(250, 180));
+        List<Sensor> sensors = Arrays.asList(first, second);
+        SensorMapPanel panel = new SensorMapPanel(sensors);
+
+        try {
+            // Simulate started sensor threads so the heating control reaches them.
+            Field runningField = Sensor.class.getDeclaredField("running");
+            runningField.setAccessible(true);
+            runningField.setBoolean(first, true);
+            runningField.setBoolean(second, true);
+
+            double firstBefore = first.getTemp();
+            double secondBefore = second.getTemp();
+
+            panel.setGreenhouseTemperatureOffset(5.0);
+
+            assertEquals(5.0, HeatHumidityMap.getTemperatureOffset(), 1e-9);
+
+            long deadline = System.currentTimeMillis() + 3000;
+            while (System.currentTimeMillis() < deadline
+                    && (first.getTemp() <= firstBefore || second.getTemp() <= secondBefore)) {
+                Thread.sleep(25);
+            }
+
+            assertTrue("first sensor did not detect the heating",
+                    first.getTemp() > firstBefore);
+            assertTrue("second sensor did not detect the heating",
+                    second.getTemp() > secondBefore);
+            assertTrue(first.getTemp()
+                    <= HeatHumidityMap.temperatureAt(100, 100) + 1e-9);
+            assertTrue(second.getTemp()
+                    <= HeatHumidityMap.temperatureAt(250, 180) + 1e-9);
+        } finally {
+            first.stop();
+            second.stop();
+        }
     }
 
     @Test

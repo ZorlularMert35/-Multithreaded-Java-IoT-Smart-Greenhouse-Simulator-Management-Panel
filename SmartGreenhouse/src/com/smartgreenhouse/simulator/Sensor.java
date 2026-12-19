@@ -109,6 +109,13 @@ public class Sensor implements Runnable {
         return this.batteryPerc;
     }
 
+    /**
+     * Returns true while the sensor thread is active and able to transmit readings.
+     */
+    public boolean isRunning() {
+        return this.running;
+    }
+
 
 
     @Override

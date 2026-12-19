@@ -23,11 +23,29 @@ public final class HeatHumidityMap {
     public static final double MIN_HUMIDITY = 15.0;
     public static final double MAX_HUMIDITY = 95.0;
 
+    /** Greenhouse-wide temperature increase (in °C) applied by the GUI heating control. */
+    private static volatile double temperatureOffset = 0.0;
+
     /**
      * private constructor to disable instantiation
      *
      */
     private HeatHumidityMap() {
+    }
+
+    /**
+     * Sets the greenhouse-wide temperature offset in degrees Celsius. Positive values
+     * raise the heat map temperature at every coordinate (clamped to the map range).
+     */
+    public static void setTemperatureOffset(double offsetCelsius) {
+        temperatureOffset = offsetCelsius;
+    }
+
+    /**
+     * Returns the greenhouse-wide temperature offset in degrees Celsius.
+     */
+    public static double getTemperatureOffset() {
+        return temperatureOffset;
     }
 
     /**
@@ -43,7 +61,7 @@ public final class HeatHumidityMap {
         double ventCool = -5.0 * gaussian(cx, cy, 420.0, 245.0, 75.0);
         double ripple = 1.2 * Math.sin(cx / 58.0 + 0.4) * Math.cos(cy / 41.0 - 0.3);
 
-        return clamp(background + sunnySpot + heater + ventCool + ripple,
+        return clamp(background + sunnySpot + heater + ventCool + ripple + temperatureOffset,
                 MIN_TEMPERATURE, MAX_TEMPERATURE);
     }
 

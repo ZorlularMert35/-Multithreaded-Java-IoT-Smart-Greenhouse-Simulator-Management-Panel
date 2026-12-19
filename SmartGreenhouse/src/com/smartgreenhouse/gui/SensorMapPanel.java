@@ -97,6 +97,18 @@ public class SensorMapPanel extends JPanel {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
         controls.setOpaque(false);
 
+        JLabel heatingLabel = new JLabel("Greenhouse heating (°C):");
+        heatingLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        controls.add(heatingLabel);
+
+        JSpinner heatingSpinner = new JSpinner(
+                new SpinnerNumberModel(0.0, 0.0, 15.0, 1.0));
+        heatingSpinner.setFont(new Font("Arial", Font.PLAIN, 12));
+        heatingSpinner.setPreferredSize(new Dimension(60, 26));
+        heatingSpinner.addChangeListener(e ->
+                setGreenhouseTemperatureOffset((Double) heatingSpinner.getValue()));
+        controls.add(heatingSpinner);
+
         ButtonGroup modeGroup = new ButtonGroup();
         for (MapMode mode : MapMode.values()) {
             JToggleButton button = new JToggleButton(mode.toString());
@@ -300,6 +312,28 @@ public class SensorMapPanel extends JPanel {
         }
     }
 
+    /**
+     * Applies a greenhouse-wide temperature increase to the heat map and hands the
+     * new ambient temperature at each sensor's position to that sensor's thermal
+     * inertia engine, so every active sensor gradually detects the change.
+     *
+     * @param offsetCelsius temperature increase in degrees Celsius
+     */
+    public void setGreenhouseTemperatureOffset(double offsetCelsius) {
+        HeatHumidityMap.setTemperatureOffset(offsetCelsius);
+        fieldImage = null;
+
+        for (Sensor sensor : sensors) {
+            if (sensor.isRunning()) {
+                double target = HeatHumidityMap.temperatureAt(
+                        sensor.getCoordinateX(), sensor.getCoordinateY());
+                sensor.startInertiaEngine(target);
+            }
+        }
+
+        repaintMap();
+    }
+
     public void updateReading(SensorReading reading) {
 
         latestReadings.put(reading.sensorId(), reading);
@@ -327,7 +361,11 @@ public class SensorMapPanel extends JPanel {
         if (mapMode == MapMode.HEAT_MAP) {
             g2.setFont(new Font("Arial", Font.PLAIN, 13));
             g2.setColor(new Color(150, 55, 35));
-            g2.drawString("Heat Map — Temperature (°C)", 60, 50);
+            double offset = HeatHumidityMap.getTemperatureOffset();
+            String subtitle = offset > 0.0
+                    ? String.format("Heat Map — Temperature (°C)  |  Heating: +%.1f°C", offset)
+                    : "Heat Map — Temperature (°C)";
+            g2.drawString(subtitle, 60, 50);
         } else if (mapMode == MapMode.HUMIDITY_MAP) {
             g2.setFont(new Font("Arial", Font.PLAIN, 13));
             g2.setColor(new Color(35, 85, 150));

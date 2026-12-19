@@ -17,3 +17,5 @@ Sensors can no longer share the same coordinate or overlap: `SensorMapPanel.tryM
 Wired `DatabaseManager` into `Application` and `TCPServer` so telemetry is actually persisted. Added a "Historical Readings" tab (`HistoryPanel`) that queries the database for a selected sensor (or all sensors) and displays the readings in a sortable table plus a temperature/humidity trend chart.
 
 `DatabaseManager` now falls back to a file-backed history store when the SQLite JDBC driver is not available, and gained `getRecentReadings(int limit)` and `getSensorIds()` query helpers for the history GUI.
+
+Added a greenhouse heating control to `SensorMapPanel` (spinner in the map toolbar). `HeatHumidityMap` now supports a global temperature offset that raises the rendered heat map temperature, and `SensorMapPanel.setGreenhouseTemperatureOffset()` restarts the thermal inertia engine of every active sensor toward the new ambient temperature at its coordinates so all sensors detect the change. Added `Sensor.isRunning()` and tests covering the heat map offset and sensor inertia activation.
